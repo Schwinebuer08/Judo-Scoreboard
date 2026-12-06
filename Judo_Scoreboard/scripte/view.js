@@ -19,6 +19,7 @@ function clickMirroredWindow() {
 }
 
 function openMirroredWindow() {
+  window.screen
   if (!mirroredWindow || mirroredWindow.closed) {
     mirroredWindow = window.open("", "MirroredWindow", "popup");
     mirroredWindow.document.write(`

@@ -1,0 +1,9 @@
+{
+  "workbench.startupEditor": "none",
+  "workbench.sideBar.location": "left",
+  "files.autoSave": "off",
+  "explorer.openEditors.visible": 0,
+  "rust-analyzer.linkedProjects": [
+    "C:\\Users\\Jan-Ole\\Desktop\\Judo-Scoreboard\\exe\\Judo_Scoreboard\\Cargo.toml"
+  ]
+}

@@ -1,0 +1,455 @@
+// import { Button, VerticalBox } from "std-widgets.slint";
+
+// export component AppWindow inherits Window {
+//     in-out property <int> counter: 42;
+//     callback request-increase-value();
+//     VerticalBox {
+//         Text {
+//             text: "Counter: \{root.counter}";
+//         }
+
+//         Button {
+//             text: "Increase value";
+//             clicked => {
+//                 root.request-increase-value();
+//             }
+//         }
+//     }
+// }
+
+
+import { LineEdit, Button } from "std-widgets.slint";
+
+component ScoreControl inherits HorizontalLayout {
+    in property <string> label;
+    in-out property <int> value: 0;
+    in property <color> text-color: white;
+    in property <color> btn-bg: #222222;
+    in property <color> btn-fg: white;
+
+    callback changed(int);
+
+    spacing: 8px;
+    alignment: center;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+
+        Rectangle {
+            width: 36px;
+            height: 28px;
+            background: inc-touch.pressed ? btn-bg.brighter(20%) : btn-bg;
+            border-width: 1px;
+            border-color: btn-fg;
+
+            Text {
+                text: "+";
+                color: btn-fg;
+                font-size: 18px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            inc-touch := TouchArea {
+                clicked => {
+                    root.value += 1;
+                    root.changed(root.value);
+                }
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: root.text-color;
+            font-size: 14px;
+            horizontal-alignment: center;
+        }
+
+        Rectangle {
+            width: 36px;
+            height: 28px;
+            background: dec-touch.pressed ? btn-bg.brighter(20%) : btn-bg;
+            border-width: 1px;
+            border-color: btn-fg;
+
+            Text {
+                text: "-";
+                color: btn-fg;
+                font-size: 18px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            dec-touch := TouchArea {
+                clicked => {
+                    root.value -= 1;
+                    root.changed(root.value);
+                }
+            }
+        }
+    }
+}
+
+component FighterColumn inherits VerticalLayout {
+    in property <bool> is-blue: false;
+    in-out property <string> fighter-name: "---";
+    in property <string> placeholder-text: "Kämpfer";
+    in-out property <int> points: 0;
+    in-out property <int> ippon: 0;
+    in-out property <int> waza-ari: 0;
+    in-out property <int> yuko: 0;
+    in-out property <int> oseikomi-sec: 0;
+    in-out property <int> shido-count: 0;
+
+    callback points-clicked();
+    callback oseikomi-clicked();
+    callback shido-clicked();
+    callback score-adjusted();
+
+    padding: 16px;
+    spacing: 12px;
+    alignment: space-evenly;
+
+    property <color> fg: root.is-blue ? white : black;
+    property <color> bg: root.is-blue ? blue : white;
+
+    LineEdit {
+        text <=> root.fighter-name;
+        placeholder-text: root.placeholder-text;
+        font-size: 28px;
+        horizontal-alignment: center;
+    }
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: 12px;
+
+        Text {
+            text: root.points + " Punkte";
+            color: root.fg;
+            font-size: 32px;
+            font-weight: 700;
+            vertical-alignment: center;
+
+            TouchArea {
+                clicked => { root.points-clicked(); }
+            }
+        }
+
+        ScoreControl {
+            label: "Ippon";
+            value <=> root.ippon;
+            text-color: root.fg;
+            btn-bg: root.bg;
+            btn-fg: root.fg;
+            changed => { root.score-adjusted(); }
+        }
+
+        ScoreControl {
+            label: "Wa-zari";
+            value <=> root.waza-ari;
+            text-color: root.fg;
+            btn-bg: root.bg;
+            btn-fg: root.fg;
+            changed => { root.score-adjusted(); }
+        }
+
+        ScoreControl {
+            label: "Yuko";
+            value <=> root.yuko;
+            text-color: root.fg;
+            btn-bg: root.bg;
+            btn-fg: root.fg;
+            changed => { root.score-adjusted(); }
+        }
+    }
+
+    Text {
+        text: "Oseikomi: " + root.oseikomi-sec + " Sekunden";
+        color: root.fg;
+        font-size: 28px;
+        horizontal-alignment: center;
+
+        TouchArea {
+            clicked => { root.oseikomi-clicked(); }
+        }
+    }
+
+    Text {
+        text: "Shido";
+        color: root.fg;
+        font-size: 28px;
+        horizontal-alignment: center;
+
+        TouchArea {
+            clicked => { root.shido-clicked(); }
+        }
+    }
+}
+
+export component JudoScoreboard inherits Window {
+    in property <string> app-name: "Judo Scoreboard";
+    // in property <string> app-version: "1.0.0";
+    // in property <string> app-author: "Jan-Ole Rippe";
+    in property <image> app-icon: @image-url("img/KJV_RVO_Logo.jpg");
+    icon: root.app-icon;
+    
+    title: root.app-name;
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    // full-screen: true;
+
+    // Config state (mirrors #config inputs)
+    in-out property <bool> show-config: true;
+    in-out property <int> max-points: 10;
+    in-out property <int> oseikomi-limit-sec: 20;
+    in-out property <int> match-time-min: 2;
+    in-out property <int> yuko-points: 1;
+    in-out property <int> waza-ari-points: 2;
+    in-out property <int> ippon-points: 3;
+
+    // Header & match state
+    in-out property <string> tournament: "";
+    in-out property <string> weight-class: "";
+    in-out property <string> countdown-text: "2:00";
+
+    // Fighter White (links) & Fighter Blue (rechts)
+    in-out property <string> name-white: "---";
+    in-out property <int> points-white: 0;
+    in-out property <int> ippon-white: 0;
+    in-out property <int> waza-ari-white: 0;
+    in-out property <int> yuko-white: 0;
+    in-out property <int> oseikomi-white: 0;
+    in-out property <int> shido-white: 0;
+
+    in-out property <string> name-blue: "---";
+    in-out property <int> points-blue: 0;
+    in-out property <int> ippon-blue: 0;
+    in-out property <int> waza-ari-blue: 0;
+    in-out property <int> yuko-blue: 0;
+    in-out property <int> oseikomi-blue: 0;
+    in-out property <int> shido-blue: 0;
+
+    // Callbacks wired to Rust / JS / C++ backend logic
+    callback mirror-clicked();
+    callback save-config();
+    callback punkte-white-clicked();
+    callback punkte-blue-clicked();
+    callback oseikomi-white-clicked();
+    callback oseikomi-blue-clicked();
+    callback shido-white-clicked();
+    callback shido-blue-clicked();
+    callback time-clicked();
+    callback scores-changed();
+
+    // Split white / blue background (replaces linear-gradient(to right, white 50%, blue 50%))
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+
+        Rectangle {
+            horizontal-stretch: 1;
+            background: white;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            background: blue;
+        }
+    }
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+
+        // Top nav bar (1fr)
+        Rectangle {
+            vertical-stretch: 1;
+            background: black;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 12px;
+
+                LineEdit {
+                    horizontal-stretch: 1;
+                    text <=> root.tournament;
+                    placeholder-text: "Tunier";
+                }
+
+                LineEdit {
+                    horizontal-stretch: 1;
+                    text <=> root.weight-class;
+                    placeholder-text: "Gewichtsklasse";
+                }
+
+                Rectangle {
+                    width: 120px;
+                    height: 68px;
+                    background: white;
+
+                    Image {
+                        source: @image-url("img/KJV_RVO_Logo.jpg");
+                        width: 70%;
+                        height: 70%;
+                        image-fit: contain;
+                    }
+
+                    TouchArea {
+                        clicked => { root.mirror-clicked(); }
+                    }
+                }
+            }
+        }
+
+        // Optional config drawer when show-config is true
+        if root.show-config : Rectangle {
+            background: black;
+            border-width: 1px;
+            border-color: gold;
+
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 12px;
+
+                Text { text: "Max. Punkte:"; color: gold; vertical-alignment: center; }
+                LineEdit { text: root.max-points; edited(t) => { root.max-points = t.to-float(); } }
+
+                Text { text: "Oseikomi (s):"; color: gold; vertical-alignment: center; }
+                LineEdit { text: root.oseikomi-limit-sec; edited(t) => { root.oseikomi-limit-sec = t.to-float(); } }
+
+                Text { text: "Kampfzeit (min):"; color: gold; vertical-alignment: center; }
+                LineEdit { text: root.match-time-min; edited(t) => { root.match-time-min = t.to-float(); } }
+
+                Button {
+                    text: "Speichern";
+                    clicked => { root.save-config(); }
+                }
+            }
+        }
+
+        // Main two-column fighter area (9fr)
+        HorizontalLayout {
+            vertical-stretch: 9;
+
+            FighterColumn {
+                horizontal-stretch: 1;
+                fighter-name <=> root.name-white;
+                placeholder-text: "Kämpfer A";
+                points <=> root.points-white;
+                ippon <=> root.ippon-white;
+                waza-ari <=> root.waza-ari-white;
+                yuko <=> root.yuko-white;
+                oseikomi-sec <=> root.oseikomi-white;
+                shido-count <=> root.shido-white;
+                points-clicked => { root.punkte-white-clicked(); }
+                oseikomi-clicked => { root.oseikomi-white-clicked(); }
+                shido-clicked => { root.shido-white-clicked(); }
+                score-adjusted => { root.scores-changed(); }
+            }
+
+            FighterColumn {
+                horizontal-stretch: 1;
+                is-blue: true;
+                fighter-name <=> root.name-blue;
+                placeholder-text: "Kämpfer B";
+                points <=> root.points-blue;
+                ippon <=> root.ippon-blue;
+                waza-ari <=> root.waza-ari-blue;
+                yuko <=> root.yuko-blue;
+                oseikomi-sec <=> root.oseikomi-blue;
+                shido-count <=> root.shido-blue;
+                points-clicked => { root.punkte-blue-clicked(); }
+                oseikomi-clicked => { root.oseikomi-blue-clicked(); }
+                shido-clicked => { root.shido-blue-clicked(); }
+                score-adjusted => { root.scores-changed(); }
+            }
+        }
+
+        // Footer with red Shido dots & countdown (1fr)
+        HorizontalLayout {
+            vertical-stretch: 1;
+            padding: 8px;
+            alignment: space-evenly;
+
+            Rectangle {
+                accessible-role: AccessibleRole.none;
+                background: #f42424;
+                border-radius: self.width / 2;
+                width: 64px;
+                height: 64px;
+                visible: root.shido-white >= 1;
+                }
+            Rectangle {
+                accessible-role: AccessibleRole.none;
+                background: #f42424;
+                border-radius: self.width / 2;
+                width: 64px;
+                height: 64px;
+                visible: root.shido-white >= 2;
+                }
+            Rectangle {
+                accessible-role: AccessibleRole.none;
+                background: #f42424;
+                border-radius: self.width / 2;
+                width: 64px;
+                height: 64px;
+                visible: root.shido-white >= 3;
+                }
+
+            Rectangle {
+                background: black;
+                padding-left: 16px;
+                padding-right: 16px;
+
+                Text {
+                    text: root.countdown-text;
+                    color: gold;
+                    font-size: 64px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    clicked => { root.time-clicked(); }
+                }
+            }
+
+            Rectangle {
+                accessible-role: AccessibleRole.none;
+                background: #f42424;
+                border-radius: self.width / 2;
+                width: 64px;
+                height: 64px;
+                visible: root.shido-blue >= 1;
+                }
+            Rectangle {
+                accessible-role: AccessibleRole.none;
+                background: #f42424;
+                border-radius: self.width / 2;
+                width: 64px;
+                height: 64px;
+                visible: root.shido-blue >= 2;
+                }
+            Rectangle {
+                accessible-role: AccessibleRole.none;
+                background: #f42424;
+                border-radius: self.width / 2;
+                width: 64px;
+                height: 64px;
+                visible: root.shido-blue >= 3;
+                }
+        }
+
+        // Copyright line
+        Text {
+            text: "© Copyright by Jan-Ole Rippe ";
+            color: white;
+            font-size: 16px;
+            horizontal-alignment: right;
+            Rectangle { }
+        }
+    }
+}

@@ -23,6 +23,9 @@ import { LineEdit, Button } from "std-widgets.slint";
 component ScoreControl inherits HorizontalLayout {
     in property <string> label;
     in-out property <int> value: 0;
+    in-out property <int> total-points: 0;
+    in property <int> point-value: 1;
+    in property <int> max-points: 10;
     in property <color> text-color: white;
     in property <color> btn-bg: #222222;
     in property <color> btn-fg: white;
@@ -53,8 +56,12 @@ component ScoreControl inherits HorizontalLayout {
 
             inc-touch := TouchArea {
                 clicked => {
-                    root.value += 1;
-                    root.changed(root.value);
+                    root.total-points = clamp(
+                        root.total-points + root.point-value,
+                        0,
+                        root.max-points
+                    );
+                    root.changed(root.total-points);
                 }
             }
         }
@@ -83,8 +90,12 @@ component ScoreControl inherits HorizontalLayout {
 
             dec-touch := TouchArea {
                 clicked => {
-                    root.value -= 1;
-                    root.changed(root.value);
+                    root.total-points = clamp(
+                        root.total-points - root.point-value,
+                        0,
+                        root.max-points
+                    );
+                    root.changed(root.total-points);
                 }
             }
         }
@@ -93,6 +104,10 @@ component ScoreControl inherits HorizontalLayout {
 
 component FighterColumn inherits VerticalLayout {
     in property <bool> is-blue: false;
+    in property <int> max-points: 10;
+    in property <int> ippon-point-value: 3;
+    in property <int> waza-ari-point-value: 2;
+    in property <int> yuko-point-value: 1;
     in-out property <string> fighter-name: "---";
     in property <string> placeholder-text: "Kämpfer";
     in-out property <int> points: 0;
@@ -105,7 +120,7 @@ component FighterColumn inherits VerticalLayout {
     callback points-clicked();
     callback oseikomi-clicked();
     callback shido-clicked();
-    callback score-adjusted();
+    callback score-adjusted(int);
 
     padding: 16px;
     spacing: 12px;
@@ -140,28 +155,37 @@ component FighterColumn inherits VerticalLayout {
         ScoreControl {
             label: "Ippon";
             value <=> root.ippon;
+            total-points <=> root.points;
+            point-value: root.ippon-point-value;
+            max-points: root.max-points;
             text-color: root.fg;
             btn-bg: root.bg;
             btn-fg: root.fg;
-            changed => { root.score-adjusted(); }
+            changed(value) => { root.score-adjusted(value); }
         }
 
         ScoreControl {
             label: "Wa-zari";
             value <=> root.waza-ari;
+            total-points <=> root.points;
+            point-value: root.waza-ari-point-value;
+            max-points: root.max-points;
             text-color: root.fg;
             btn-bg: root.bg;
             btn-fg: root.fg;
-            changed => { root.score-adjusted(); }
+            changed(value) => { root.score-adjusted(value); }
         }
 
         ScoreControl {
             label: "Yuko";
             value <=> root.yuko;
+            total-points <=> root.points;
+            point-value: root.yuko-point-value;
+            max-points: root.max-points;
             text-color: root.fg;
             btn-bg: root.bg;
             btn-fg: root.fg;
-            changed => { root.score-adjusted(); }
+            changed(value) => { root.score-adjusted(value); }
         }
     }
 
@@ -201,7 +225,7 @@ export component JudoScoreboard inherits Window {
     // full-screen: true;
 
     // Config state (mirrors #config inputs)
-    in-out property <bool> show-config: true;
+    in-out property <bool> show-config: false;
     in-out property <int> max-points: 10;
     in-out property <int> oseikomi-limit-sec: 20;
     in-out property <int> match-time-min: 2;
@@ -241,7 +265,7 @@ export component JudoScoreboard inherits Window {
     callback shido-white-clicked();
     callback shido-blue-clicked();
     callback time-clicked();
-    callback scores-changed();
+    callback scores-changed(int);
 
     // Split white / blue background (replaces linear-gradient(to right, white 50%, blue 50%))
     HorizontalLayout {
@@ -335,6 +359,10 @@ export component JudoScoreboard inherits Window {
 
             FighterColumn {
                 horizontal-stretch: 1;
+                max-points: root.max-points;
+                ippon-point-value: root.ippon-points;
+                waza-ari-point-value: root.waza-ari-points;
+                yuko-point-value: root.yuko-points;
                 fighter-name <=> root.name-white;
                 placeholder-text: "Kämpfer A";
                 points <=> root.points-white;
@@ -346,12 +374,16 @@ export component JudoScoreboard inherits Window {
                 points-clicked => { root.punkte-white-clicked(); }
                 oseikomi-clicked => { root.oseikomi-white-clicked(); }
                 shido-clicked => { root.shido-white-clicked(); }
-                score-adjusted => { root.scores-changed(); }
+                score-adjusted(value) => { root.scores-changed(value); }
             }
 
             FighterColumn {
                 horizontal-stretch: 1;
                 is-blue: true;
+                max-points: root.max-points;
+                ippon-point-value: root.ippon-points;
+                waza-ari-point-value: root.waza-ari-points;
+                yuko-point-value: root.yuko-points;
                 fighter-name <=> root.name-blue;
                 placeholder-text: "Kämpfer B";
                 points <=> root.points-blue;
@@ -363,7 +395,7 @@ export component JudoScoreboard inherits Window {
                 points-clicked => { root.punkte-blue-clicked(); }
                 oseikomi-clicked => { root.oseikomi-blue-clicked(); }
                 shido-clicked => { root.shido-blue-clicked(); }
-                score-adjusted => { root.scores-changed(); }
+                score-adjusted(value) => { root.scores-changed(value); }
             }
         }
 
@@ -385,7 +417,7 @@ export component JudoScoreboard inherits Window {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px;
+                width: 64px;    
                 height: 64px;
                 visible: root.shido-white >= 2;
                 }

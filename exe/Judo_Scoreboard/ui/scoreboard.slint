@@ -102,6 +102,50 @@ component ScoreControl inherits HorizontalLayout {
     }
 }
 
+component FighterNameInput inherits Rectangle {
+    in-out property <string> text: "";
+    in property <string> placeholder-text: "Kämpfer";
+    in property <color> text-color: black;
+    in property <color> field-color: white;
+
+    height: 48px;
+    background: root.field-color;
+    border-width: 1px;
+    border-color: root.text-color;
+    clip: true;
+
+    Text {
+        visible: root.text == "";
+        text: root.placeholder-text;
+        color: root.text-color.brighter(30%);
+        font-size: 28px;
+        font-italic: true;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    input := TextInput {
+        text <=> root.text;
+        color: root.text-color;
+        font-size: 28px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: max(parent.width - 16px, self.preferred-width);
+        height: parent.height;
+        x: 8px;
+
+        cursor-position-changed(cursor-position) => {
+            if self.preferred-width <= parent.width - 16px {
+                self.x = 8px;
+            } else if cursor-position.x + self.x < 8px {
+                self.x = 8px - cursor-position.x;
+            } else if cursor-position.x + self.x > parent.width - 8px - self.text-cursor-width {
+                self.x = parent.width - 8px - cursor-position.x - self.text-cursor-width;
+            }
+        }
+    }
+}
+
 component FighterColumn inherits VerticalLayout {
     in property <bool> is-blue: false;
     in property <int> max-points: 10;
@@ -115,10 +159,13 @@ component FighterColumn inherits VerticalLayout {
     in-out property <int> waza-ari: 0;
     in-out property <int> yuko: 0;
     in-out property <int> oseikomi-sec: 0;
+    in property <int> oseikomi-limit-sec: 20;
+    in-out property <bool> oseikomi-running: false;
     in-out property <int> shido-count: 0;
 
     callback points-clicked();
-    callback oseikomi-clicked();
+    callback oseikomi-toggle();
+    callback oseikomi-reset();
     callback shido-clicked();
     callback score-adjusted(int);
 
@@ -129,11 +176,11 @@ component FighterColumn inherits VerticalLayout {
     property <color> fg: root.is-blue ? white : black;
     property <color> bg: root.is-blue ? blue : white;
 
-    LineEdit {
+    FighterNameInput {
         text <=> root.fighter-name;
         placeholder-text: root.placeholder-text;
-        font-size: 28px;
-        horizontal-alignment: center;
+        text-color: root.fg;
+        field-color: root.bg;
     }
 
     HorizontalLayout {
@@ -189,14 +236,31 @@ component FighterColumn inherits VerticalLayout {
         }
     }
 
-    Text {
-        text: "Oseikomi: " + root.oseikomi-sec + " Sekunden";
-        color: root.fg;
-        font-size: 28px;
-        horizontal-alignment: center;
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
 
-        TouchArea {
-            clicked => { root.oseikomi-clicked(); }
+        Text {
+            text: "Oseikomi: " + root.oseikomi-sec + " Sekunden";
+            color: root.fg;
+            font-size: 28px;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+
+            Button {
+                text: root.oseikomi-running ? "Pause" : "Start";
+                enabled: root.oseikomi-running || root.oseikomi-sec < root.oseikomi-limit-sec;
+                clicked => { root.oseikomi-toggle(); }
+            }
+
+            Button {
+                text: "Reset";
+                clicked => { root.oseikomi-reset(); }
+            }
         }
     }
 
@@ -218,11 +282,10 @@ export component JudoScoreboard inherits Window {
     // in property <string> app-author: "Jan-Ole Rippe";
     in property <image> app-icon: @image-url("img/KJV_RVO_Logo.jpg");
     icon: root.app-icon;
-    
     title: root.app-name;
+
     preferred-width: 1280px;
     preferred-height: 720px;
-    // full-screen: true;
 
     // Config state (mirrors #config inputs)
     in-out property <bool> show-config: false;
@@ -237,6 +300,9 @@ export component JudoScoreboard inherits Window {
     in-out property <string> tournament: "";
     in-out property <string> weight-class: "";
     in-out property <string> countdown-text: "2:00";
+    in-out property <bool> match-timer-running: false;
+    in-out property <bool> oseikomi-white-running: false;
+    in-out property <bool> oseikomi-blue-running: false;
 
     // Fighter White (links) & Fighter Blue (rechts)
     in-out property <string> name-white: "---";
@@ -260,11 +326,14 @@ export component JudoScoreboard inherits Window {
     callback save-config();
     callback punkte-white-clicked();
     callback punkte-blue-clicked();
-    callback oseikomi-white-clicked();
-    callback oseikomi-blue-clicked();
     callback shido-white-clicked();
     callback shido-blue-clicked();
-    callback time-clicked();
+    callback match-timer-toggle();
+    callback match-timer-reset();
+    callback oseikomi-white-toggle();
+    callback oseikomi-white-reset();
+    callback oseikomi-blue-toggle();
+    callback oseikomi-blue-reset();
     callback scores-changed(int);
 
     // Split white / blue background (replaces linear-gradient(to right, white 50%, blue 50%))
@@ -370,9 +439,12 @@ export component JudoScoreboard inherits Window {
                 waza-ari <=> root.waza-ari-white;
                 yuko <=> root.yuko-white;
                 oseikomi-sec <=> root.oseikomi-white;
+                oseikomi-limit-sec: root.oseikomi-limit-sec;
+                oseikomi-running <=> root.oseikomi-white-running;
                 shido-count <=> root.shido-white;
                 points-clicked => { root.punkte-white-clicked(); }
-                oseikomi-clicked => { root.oseikomi-white-clicked(); }
+                oseikomi-toggle => { root.oseikomi-white-toggle(); }
+                oseikomi-reset => { root.oseikomi-white-reset(); }
                 shido-clicked => { root.shido-white-clicked(); }
                 score-adjusted(value) => { root.scores-changed(value); }
             }
@@ -391,9 +463,12 @@ export component JudoScoreboard inherits Window {
                 waza-ari <=> root.waza-ari-blue;
                 yuko <=> root.yuko-blue;
                 oseikomi-sec <=> root.oseikomi-blue;
+                oseikomi-limit-sec: root.oseikomi-limit-sec;
+                oseikomi-running <=> root.oseikomi-blue-running;
                 shido-count <=> root.shido-blue;
                 points-clicked => { root.punkte-blue-clicked(); }
-                oseikomi-clicked => { root.oseikomi-blue-clicked(); }
+                oseikomi-toggle => { root.oseikomi-blue-toggle(); }
+                oseikomi-reset => { root.oseikomi-blue-reset(); }
                 shido-clicked => { root.shido-blue-clicked(); }
                 score-adjusted(value) => { root.scores-changed(value); }
             }
@@ -401,7 +476,7 @@ export component JudoScoreboard inherits Window {
 
         // Footer with red Shido dots & countdown (1fr)
         HorizontalLayout {
-            vertical-stretch: 1;
+            vertical-stretch: 2;
             padding: 8px;
             alignment: space-evenly;
 
@@ -432,20 +507,36 @@ export component JudoScoreboard inherits Window {
 
             Rectangle {
                 background: black;
-                padding-left: 16px;
-                padding-right: 16px;
 
-                Text {
-                    text: root.countdown-text;
-                    color: gold;
-                    font-size: 64px;
-                    font-weight: 700;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    padding: 8px;
 
-                TouchArea {
-                    clicked => { root.time-clicked(); }
+                    Text {
+                        text: root.countdown-text;
+                        color: gold;
+                        font-size: 56px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+
+                        Button {
+                            text: root.match-timer-running ? "Pause" : "Start";
+                            enabled: root.countdown-text != "00:00";
+                            clicked => { root.match-timer-toggle(); }
+                        }
+
+                        Button {
+                            text: "Reset";
+                            clicked => { root.match-timer-reset(); }
+                        }
+                    }
                 }
             }
 

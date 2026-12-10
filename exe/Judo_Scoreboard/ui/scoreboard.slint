@@ -22,6 +22,7 @@ import { LineEdit, Button } from "std-widgets.slint";
 
 component ScoreControl inherits HorizontalLayout {
     in property <string> label;
+    in property <float> ui-scale: 1;
     in-out property <int> value: 0;
     in-out property <int> total-points: 0;
     in property <int> point-value: 1;
@@ -32,16 +33,16 @@ component ScoreControl inherits HorizontalLayout {
 
     callback changed(int);
 
-    spacing: 8px;
+    spacing: 8px * root.ui-scale;
     alignment: center;
 
     VerticalLayout {
         alignment: center;
-        spacing: 2px;
+        spacing: 2px * root.ui-scale;
 
         Rectangle {
-            width: 36px;
-            height: 28px;
+            width: 36px * root.ui-scale;
+            height: 28px * root.ui-scale;
             background: inc-touch.pressed ? btn-bg.brighter(20%) : btn-bg;
             border-width: 1px;
             border-color: btn-fg;
@@ -49,7 +50,7 @@ component ScoreControl inherits HorizontalLayout {
             Text {
                 text: "+";
                 color: btn-fg;
-                font-size: 18px;
+                font-size: 18px * root.ui-scale;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -69,13 +70,13 @@ component ScoreControl inherits HorizontalLayout {
         Text {
             text: root.label;
             color: root.text-color;
-            font-size: 14px;
+            font-size: 14px * root.ui-scale;
             horizontal-alignment: center;
         }
 
         Rectangle {
-            width: 36px;
-            height: 28px;
+            width: 36px * root.ui-scale;
+            height: 28px * root.ui-scale;
             background: dec-touch.pressed ? btn-bg.brighter(20%) : btn-bg;
             border-width: 1px;
             border-color: btn-fg;
@@ -83,7 +84,7 @@ component ScoreControl inherits HorizontalLayout {
             Text {
                 text: "-";
                 color: btn-fg;
-                font-size: 18px;
+                font-size: 18px * root.ui-scale;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -107,8 +108,9 @@ component FighterNameInput inherits Rectangle {
     in property <string> placeholder-text: "Kämpfer";
     in property <color> text-color: black;
     in property <color> field-color: white;
+    in property <float> ui-scale: 1;
 
-    height: 48px;
+    height: 48px * root.ui-scale;
     background: root.field-color;
     border-width: 1px;
     border-color: root.text-color;
@@ -118,7 +120,7 @@ component FighterNameInput inherits Rectangle {
         visible: root.text == "";
         text: root.placeholder-text;
         color: root.text-color.brighter(30%);
-        font-size: 28px;
+        font-size: 28px * root.ui-scale;
         font-italic: true;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -127,7 +129,7 @@ component FighterNameInput inherits Rectangle {
     input := TextInput {
         text <=> root.text;
         color: root.text-color;
-        font-size: 28px;
+        font-size: 28px * root.ui-scale;
         horizontal-alignment: center;
         vertical-alignment: center;
         width: max(parent.width - 16px, self.preferred-width);
@@ -148,6 +150,7 @@ component FighterNameInput inherits Rectangle {
 
 component FighterColumn inherits VerticalLayout {
     in property <bool> is-blue: false;
+    in property <float> ui-scale: 1;
     in property <int> max-points: 10;
     in property <int> ippon-point-value: 3;
     in property <int> waza-ari-point-value: 2;
@@ -169,8 +172,8 @@ component FighterColumn inherits VerticalLayout {
     callback shido-clicked();
     callback score-adjusted(int);
 
-    padding: 16px;
-    spacing: 12px;
+    padding: 16px * root.ui-scale;
+    spacing: 12px * root.ui-scale;
     alignment: space-evenly;
 
     property <color> fg: root.is-blue ? white : black;
@@ -181,16 +184,17 @@ component FighterColumn inherits VerticalLayout {
         placeholder-text: root.placeholder-text;
         text-color: root.fg;
         field-color: root.bg;
+        ui-scale: root.ui-scale;
     }
 
     HorizontalLayout {
         alignment: space-between;
-        spacing: 12px;
+        spacing: 12px * root.ui-scale;
 
         Text {
             text: root.points + " Punkte";
             color: root.fg;
-            font-size: 32px;
+            font-size: 32px * root.ui-scale;
             font-weight: 700;
             vertical-alignment: center;
 
@@ -201,6 +205,7 @@ component FighterColumn inherits VerticalLayout {
 
         ScoreControl {
             label: "Ippon";
+            ui-scale: root.ui-scale;
             value <=> root.ippon;
             total-points <=> root.points;
             point-value: root.ippon-point-value;
@@ -213,6 +218,7 @@ component FighterColumn inherits VerticalLayout {
 
         ScoreControl {
             label: "Wa-zari";
+            ui-scale: root.ui-scale;
             value <=> root.waza-ari;
             total-points <=> root.points;
             point-value: root.waza-ari-point-value;
@@ -225,6 +231,7 @@ component FighterColumn inherits VerticalLayout {
 
         ScoreControl {
             label: "Yuko";
+            ui-scale: root.ui-scale;
             value <=> root.yuko;
             total-points <=> root.points;
             point-value: root.yuko-point-value;
@@ -238,18 +245,18 @@ component FighterColumn inherits VerticalLayout {
 
     VerticalLayout {
         alignment: center;
-        spacing: 4px;
+        spacing: 4px * root.ui-scale;
 
         Text {
             text: "Oseikomi: " + root.oseikomi-sec + " Sekunden";
             color: root.fg;
-            font-size: 28px;
+            font-size: 28px * root.ui-scale;
             horizontal-alignment: center;
         }
 
         HorizontalLayout {
             alignment: center;
-            spacing: 8px;
+            spacing: 8px * root.ui-scale;
 
             Button {
                 text: root.oseikomi-running ? "Pause" : "Start";
@@ -267,7 +274,7 @@ component FighterColumn inherits VerticalLayout {
     Text {
         text: "Shido";
         color: root.fg;
-        font-size: 28px;
+        font-size: 28px * root.ui-scale;
         horizontal-alignment: center;
 
         TouchArea {
@@ -286,6 +293,11 @@ export component JudoScoreboard inherits Window {
 
     preferred-width: 1280px;
     preferred-height: 720px;
+    min-width: 768px;
+    min-height: 432px;
+    default-font-size: 16px * root.ui-scale;
+
+    property <float> ui-scale: max(0.6, min(root.width / 1280px, root.height / 720px));
 
     // Config state (mirrors #config inputs)
     in-out property <bool> show-config: false;
@@ -352,6 +364,8 @@ export component JudoScoreboard inherits Window {
     }
 
     VerticalLayout {
+        x: 0;
+        y: 0;
         width: 100%;
         height: 100%;
 
@@ -361,9 +375,9 @@ export component JudoScoreboard inherits Window {
             background: black;
 
             HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                spacing: 12px;
+                padding-left: 12px * root.ui-scale;
+                padding-right: 12px * root.ui-scale;
+                spacing: 12px * root.ui-scale;
 
                 LineEdit {
                     horizontal-stretch: 1;
@@ -378,8 +392,8 @@ export component JudoScoreboard inherits Window {
                 }
 
                 Rectangle {
-                    width: 120px;
-                    height: 68px;
+                    width: 120px * root.ui-scale;
+                    height: 68px * root.ui-scale;
                     background: white;
 
                     Image {
@@ -403,8 +417,8 @@ export component JudoScoreboard inherits Window {
             border-color: gold;
 
             HorizontalLayout {
-                padding: 12px;
-                spacing: 12px;
+                padding: 12px * root.ui-scale;
+                spacing: 12px * root.ui-scale;
 
                 Text { text: "Max. Punkte:"; color: gold; vertical-alignment: center; }
                 LineEdit { text: root.max-points; edited(t) => { root.max-points = t.to-float(); } }
@@ -428,6 +442,7 @@ export component JudoScoreboard inherits Window {
 
             FighterColumn {
                 horizontal-stretch: 1;
+                ui-scale: root.ui-scale;
                 max-points: root.max-points;
                 ippon-point-value: root.ippon-points;
                 waza-ari-point-value: root.waza-ari-points;
@@ -452,6 +467,7 @@ export component JudoScoreboard inherits Window {
             FighterColumn {
                 horizontal-stretch: 1;
                 is-blue: true;
+                ui-scale: root.ui-scale;
                 max-points: root.max-points;
                 ippon-point-value: root.ippon-points;
                 waza-ari-point-value: root.waza-ari-points;
@@ -477,31 +493,31 @@ export component JudoScoreboard inherits Window {
         // Footer with red Shido dots & countdown (1fr)
         HorizontalLayout {
             vertical-stretch: 2;
-            padding: 8px;
+            padding: 8px * root.ui-scale;
             alignment: space-evenly;
 
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px;
-                height: 64px;
+                width: 64px * root.ui-scale;
+                height: 64px * root.ui-scale;
                 visible: root.shido-white >= 1;
                 }
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px;    
-                height: 64px;
+                width: 64px * root.ui-scale;
+                height: 64px * root.ui-scale;
                 visible: root.shido-white >= 2;
                 }
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px;
-                height: 64px;
+                width: 64px * root.ui-scale;
+                height: 64px * root.ui-scale;
                 visible: root.shido-white >= 3;
                 }
 
@@ -510,13 +526,13 @@ export component JudoScoreboard inherits Window {
 
                 VerticalLayout {
                     alignment: center;
-                    spacing: 4px;
-                    padding: 8px;
+                    spacing: 4px * root.ui-scale;
+                    padding: 8px * root.ui-scale;
 
                     Text {
                         text: root.countdown-text;
                         color: gold;
-                        font-size: 56px;
+                        font-size: 56px * root.ui-scale;
                         font-weight: 700;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -524,7 +540,7 @@ export component JudoScoreboard inherits Window {
 
                     HorizontalLayout {
                         alignment: center;
-                        spacing: 8px;
+                        spacing: 8px * root.ui-scale;
 
                         Button {
                             text: root.match-timer-running ? "Pause" : "Start";
@@ -544,24 +560,24 @@ export component JudoScoreboard inherits Window {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px;
-                height: 64px;
+                width: 64px * root.ui-scale;
+                height: 64px * root.ui-scale;
                 visible: root.shido-blue >= 1;
                 }
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px;
-                height: 64px;
+                width: 64px * root.ui-scale;
+                height: 64px * root.ui-scale;
                 visible: root.shido-blue >= 2;
                 }
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px;
-                height: 64px;
+                width: 64px * root.ui-scale;
+                height: 64px * root.ui-scale;
                 visible: root.shido-blue >= 3;
                 }
         }
@@ -570,7 +586,7 @@ export component JudoScoreboard inherits Window {
         Text {
             text: "© Copyright by Jan-Ole Rippe ";
             color: white;
-            font-size: 16px;
+            font-size: 16px * root.ui-scale;
             horizontal-alignment: right;
             Rectangle { }
         }

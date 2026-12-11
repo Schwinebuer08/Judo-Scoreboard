@@ -18,7 +18,37 @@
 // }
 
 
-import { LineEdit, Button } from "std-widgets.slint";
+import { LineEdit, ComboBox } from "std-widgets.slint";
+
+component ScoreboardButton inherits Rectangle {
+    in property <string> label;
+    in property <float> ui-scale: 1;
+    in property <bool> enabled: true;
+    in property <color> button-bg: black;
+    in property <color> text-color: white;
+
+    callback clicked();
+
+    width: 108px * root.ui-scale;
+    height: 36px * root.ui-scale;
+    border-radius: 4px * root.ui-scale;
+    border-width: 1px * root.ui-scale;
+    border-color: root.text-color;
+    background: button-touch.pressed ? root.button-bg.brighter(20%) : root.button-bg;
+
+    Text {
+        text: root.label;
+        color: root.enabled ? root.text-color : #aaaaaa;
+        font-size: 16px * root.ui-scale;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    button-touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
 
 component ScoreControl inherits HorizontalLayout {
     in property <string> label;
@@ -57,20 +87,23 @@ component ScoreControl inherits HorizontalLayout {
 
             inc-touch := TouchArea {
                 clicked => {
-                    root.total-points = clamp(
-                        root.total-points + root.point-value,
-                        0,
-                        root.max-points
-                    );
-                    root.changed(root.total-points);
+                    if root.total-points < root.max-points {
+                        root.value += 1;
+                        root.total-points = clamp(
+                            root.total-points + root.point-value,
+                            0,
+                            root.max-points
+                        );
+                        root.changed(root.total-points);
+                    }
                 }
             }
         }
 
         Text {
-            text: root.label;
+            text: root.label + ": " + root.value;
             color: root.text-color;
-            font-size: 14px * root.ui-scale;
+            font-size: 18px * root.ui-scale;
             horizontal-alignment: center;
         }
 
@@ -91,12 +124,15 @@ component ScoreControl inherits HorizontalLayout {
 
             dec-touch := TouchArea {
                 clicked => {
-                    root.total-points = clamp(
-                        root.total-points - root.point-value,
-                        0,
-                        root.max-points
-                    );
-                    root.changed(root.total-points);
+                    if root.value > 0 {
+                        root.value -= 1;
+                        root.total-points = clamp(
+                            root.total-points - root.point-value,
+                            0,
+                            root.max-points
+                        );
+                        root.changed(root.total-points);
+                    }
                 }
             }
         }
@@ -161,15 +197,14 @@ component FighterColumn inherits VerticalLayout {
     in-out property <int> ippon: 0;
     in-out property <int> waza-ari: 0;
     in-out property <int> yuko: 0;
-    in-out property <int> oseikomi-sec: 0;
-    in property <int> oseikomi-limit-sec: 20;
-    in-out property <bool> oseikomi-running: false;
+    in-out property <int> osaekomi-sec: 0;
+    in property <int> osaekomi-limit-sec: 20;
+    in-out property <bool> osaekomi-running: false;
     in-out property <int> shido-count: 0;
 
     callback points-clicked();
-    callback oseikomi-toggle();
-    callback oseikomi-reset();
-    callback shido-clicked();
+    callback osaekomi-toggle();
+    callback osaekomi-reset();
     callback score-adjusted(int);
 
     padding: 16px * root.ui-scale;
@@ -188,18 +223,40 @@ component FighterColumn inherits VerticalLayout {
     }
 
     HorizontalLayout {
-        alignment: space-between;
-        spacing: 12px * root.ui-scale;
+        alignment: center;
+        spacing: 8px * root.ui-scale;
 
-        Text {
-            text: root.points + " Punkte";
-            color: root.fg;
-            font-size: 32px * root.ui-scale;
-            font-weight: 700;
-            vertical-alignment: center;
+        VerticalLayout {
+            width: 200px * root.ui-scale;
+            alignment: center;
+            spacing: 2px * root.ui-scale;
 
-            TouchArea {
-                clicked => { root.points-clicked(); }
+            Text {
+                text: root.points + " Punkte";
+                color: root.fg;
+                width: 100%;
+                font-size: 40px * root.ui-scale;
+                font-weight: 700;
+                vertical-alignment: center;
+
+                TouchArea {
+                    clicked => { root.points-clicked(); }
+                }
+            }
+
+            ScoreboardButton {
+                label: "Reset";
+                ui-scale: root.ui-scale;
+                button-bg: root.bg;
+                text-color: root.fg;
+                enabled: root.points > 0 || root.ippon > 0 || root.waza-ari > 0 || root.yuko > 0;
+                clicked => {
+                    root.points = 0;
+                    root.ippon = 0;
+                    root.waza-ari = 0;
+                    root.yuko = 0;
+                    root.score-adjusted(0);
+                }
             }
         }
 
@@ -217,7 +274,7 @@ component FighterColumn inherits VerticalLayout {
         }
 
         ScoreControl {
-            label: "Wa-zari";
+            label: "Waza-ari";
             ui-scale: root.ui-scale;
             value <=> root.waza-ari;
             total-points <=> root.points;
@@ -248,9 +305,9 @@ component FighterColumn inherits VerticalLayout {
         spacing: 4px * root.ui-scale;
 
         Text {
-            text: "Oseikomi: " + root.oseikomi-sec + " Sekunden";
+            text: "Osaekomi: " + root.osaekomi-sec + " Sekunden";
             color: root.fg;
-            font-size: 28px * root.ui-scale;
+            font-size: 32px * root.ui-scale;
             horizontal-alignment: center;
         }
 
@@ -258,27 +315,67 @@ component FighterColumn inherits VerticalLayout {
             alignment: center;
             spacing: 8px * root.ui-scale;
 
-            Button {
-                text: root.oseikomi-running ? "Pause" : "Start";
-                enabled: root.oseikomi-running || root.oseikomi-sec < root.oseikomi-limit-sec;
-                clicked => { root.oseikomi-toggle(); }
+            ScoreboardButton {
+                label: root.osaekomi-running ? "Pause" : "Start";
+                ui-scale: root.ui-scale;
+                button-bg: root.bg;
+                text-color: root.fg;
+                enabled: root.osaekomi-running || root.osaekomi-sec < root.osaekomi-limit-sec;
+                clicked => { root.osaekomi-toggle(); }
             }
 
-            Button {
-                text: "Reset";
-                clicked => { root.oseikomi-reset(); }
+            ScoreboardButton {
+                label: "Reset";
+                ui-scale: root.ui-scale;
+                button-bg: root.bg;
+                text-color: root.fg;
+                enabled: root.osaekomi-running || root.osaekomi-sec > 0;
+                clicked => { root.osaekomi-reset(); }
             }
         }
     }
 
-    Text {
-        text: "Shido";
-        color: root.fg;
-        font-size: 28px * root.ui-scale;
-        horizontal-alignment: center;
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px * root.ui-scale;
 
-        TouchArea {
-            clicked => { root.shido-clicked(); }
+        Text {
+            text: "Shido";
+            color: root.fg;
+            font-size: 32px * root.ui-scale;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px * root.ui-scale;
+
+            ScoreboardButton {
+                label: "+";
+                ui-scale: root.ui-scale;
+                button-bg: root.bg;
+                text-color: root.fg;
+                enabled: root.shido-count < 3;
+                clicked => { root.shido-count = min(3, root.shido-count + 1); }
+            }
+
+            ScoreboardButton {
+                label: "-";
+                ui-scale: root.ui-scale;
+                button-bg: root.bg;
+                text-color: root.fg;
+                enabled: root.shido-count > 0;
+                clicked => { root.shido-count = max(0, root.shido-count - 1); }
+            }
+
+            ScoreboardButton {
+                label: "Reset";
+                ui-scale: root.ui-scale;
+                button-bg: root.bg;
+                text-color: root.fg;
+                enabled: root.shido-count > 0;
+                clicked => { root.shido-count = 0; }
+            }
         }
     }
 }
@@ -301,51 +398,69 @@ export component JudoScoreboard inherits Window {
 
     // Config state (mirrors #config inputs)
     in-out property <bool> show-config: false;
+    in-out property <string> config-error: "";
     in-out property <int> max-points: 10;
-    in-out property <int> oseikomi-limit-sec: 20;
-    in-out property <int> match-time-min: 2;
+    in-out property <int> osaekomi-limit-sec: 20;
+    in-out property <float> match-time-min: 2;
     in-out property <int> yuko-points: 1;
     in-out property <int> waza-ari-points: 2;
     in-out property <int> ippon-points: 3;
+    in-out property <string> max-points-input: "10";
+    in-out property <string> ippon-points-input: "3";
+    in-out property <string> waza-ari-points-input: "2";
+    in-out property <string> yuko-points-input: "1";
+    in-out property <string> osaekomi-limit-sec-input: "20";
+    in-out property <string> match-time-min-input: "2";
+    in property <[string]> preset-names: [];
+    in-out property <int> preset-index: -1;
+    in-out property <string> preset-name: "";
 
     // Header & match state
     in-out property <string> tournament: "";
     in-out property <string> weight-class: "";
     in-out property <string> countdown-text: "2:00";
     in-out property <bool> match-timer-running: false;
-    in-out property <bool> oseikomi-white-running: false;
-    in-out property <bool> oseikomi-blue-running: false;
+    in-out property <bool> match-timer-reset-enabled: false;
+    in-out property <bool> match-result-reached: false;
+    in-out property <bool> osaekomi-white-running: false;
+    in-out property <bool> osaekomi-blue-running: false;
+    in property <[string]> monitor-names: [];
+    in property <bool> multi-monitor: false;
+    in property <bool> spectator-open: false;
+    in-out property <int> monitor-index: 0;
 
     // Fighter White (links) & Fighter Blue (rechts)
-    in-out property <string> name-white: "---";
+    in-out property <string> name-white: "";
     in-out property <int> points-white: 0;
     in-out property <int> ippon-white: 0;
     in-out property <int> waza-ari-white: 0;
     in-out property <int> yuko-white: 0;
-    in-out property <int> oseikomi-white: 0;
+    in-out property <int> osaekomi-white: 0;
     in-out property <int> shido-white: 0;
 
-    in-out property <string> name-blue: "---";
+    in-out property <string> name-blue: "";
     in-out property <int> points-blue: 0;
     in-out property <int> ippon-blue: 0;
     in-out property <int> waza-ari-blue: 0;
     in-out property <int> yuko-blue: 0;
-    in-out property <int> oseikomi-blue: 0;
+    in-out property <int> osaekomi-blue: 0;
     in-out property <int> shido-blue: 0;
 
     // Callbacks wired to Rust / JS / C++ backend logic
     callback mirror-clicked();
-    callback save-config();
+    callback monitor-selected();
+    callback save-config() -> bool;
+    callback save-preset() -> bool;
+    callback load-preset() -> bool;
+    callback delete-preset() -> bool;
     callback punkte-white-clicked();
     callback punkte-blue-clicked();
-    callback shido-white-clicked();
-    callback shido-blue-clicked();
     callback match-timer-toggle();
     callback match-timer-reset();
-    callback oseikomi-white-toggle();
-    callback oseikomi-white-reset();
-    callback oseikomi-blue-toggle();
-    callback oseikomi-blue-reset();
+    callback osaekomi-white-toggle();
+    callback osaekomi-white-reset();
+    callback osaekomi-blue-toggle();
+    callback osaekomi-blue-reset();
     callback scores-changed(int);
 
     // Split white / blue background (replaces linear-gradient(to right, white 50%, blue 50%))
@@ -379,6 +494,26 @@ export component JudoScoreboard inherits Window {
                 padding-right: 12px * root.ui-scale;
                 spacing: 12px * root.ui-scale;
 
+                Rectangle {
+                    width: 120px * root.ui-scale;
+                    height: 68px * root.ui-scale;
+                    // border-width: 1px * root.ui-scale;
+                    // border-color: gold;
+                    // border-radius: 4px * root.ui-scale;
+                    background: settings-touch.pressed ? #333333 : black;
+
+                    Image {
+                        source: @image-url("img/settings.svg");
+                        width: 100%;
+                        height: 100%;
+                        image-fit: contain;
+                    }
+
+                    settings-touch := TouchArea {
+                        clicked => { root.show-config = !root.show-config; }
+                    }
+                }
+
                 LineEdit {
                     horizontal-stretch: 1;
                     text <=> root.tournament;
@@ -410,28 +545,25 @@ export component JudoScoreboard inherits Window {
             }
         }
 
-        // Optional config drawer when show-config is true
-        if root.show-config : Rectangle {
+        if root.spectator-open && root.multi-monitor : Rectangle {
+            height: 48px * root.ui-scale;
             background: black;
-            border-width: 1px;
-            border-color: gold;
 
             HorizontalLayout {
-                padding: 12px * root.ui-scale;
+                alignment: center;
                 spacing: 12px * root.ui-scale;
 
-                Text { text: "Max. Punkte:"; color: gold; vertical-alignment: center; }
-                LineEdit { text: root.max-points; edited(t) => { root.max-points = t.to-float(); } }
+                Text {
+                    text: "Zuschauerbildschirm:";
+                    color: gold;
+                    vertical-alignment: center;
+                }
 
-                Text { text: "Oseikomi (s):"; color: gold; vertical-alignment: center; }
-                LineEdit { text: root.oseikomi-limit-sec; edited(t) => { root.oseikomi-limit-sec = t.to-float(); } }
-
-                Text { text: "Kampfzeit (min):"; color: gold; vertical-alignment: center; }
-                LineEdit { text: root.match-time-min; edited(t) => { root.match-time-min = t.to-float(); } }
-
-                Button {
-                    text: "Speichern";
-                    clicked => { root.save-config(); }
+                ComboBox {
+                    width: 380px * root.ui-scale;
+                    model: root.monitor-names;
+                    current-index <=> root.monitor-index;
+                    selected(_) => { root.monitor-selected(); }
                 }
             }
         }
@@ -453,14 +585,13 @@ export component JudoScoreboard inherits Window {
                 ippon <=> root.ippon-white;
                 waza-ari <=> root.waza-ari-white;
                 yuko <=> root.yuko-white;
-                oseikomi-sec <=> root.oseikomi-white;
-                oseikomi-limit-sec: root.oseikomi-limit-sec;
-                oseikomi-running <=> root.oseikomi-white-running;
+                osaekomi-sec <=> root.osaekomi-white;
+                osaekomi-limit-sec: root.osaekomi-limit-sec;
+                osaekomi-running <=> root.osaekomi-white-running;
                 shido-count <=> root.shido-white;
                 points-clicked => { root.punkte-white-clicked(); }
-                oseikomi-toggle => { root.oseikomi-white-toggle(); }
-                oseikomi-reset => { root.oseikomi-white-reset(); }
-                shido-clicked => { root.shido-white-clicked(); }
+                osaekomi-toggle => { root.osaekomi-white-toggle(); }
+                osaekomi-reset => { root.osaekomi-white-reset(); }
                 score-adjusted(value) => { root.scores-changed(value); }
             }
 
@@ -478,14 +609,13 @@ export component JudoScoreboard inherits Window {
                 ippon <=> root.ippon-blue;
                 waza-ari <=> root.waza-ari-blue;
                 yuko <=> root.yuko-blue;
-                oseikomi-sec <=> root.oseikomi-blue;
-                oseikomi-limit-sec: root.oseikomi-limit-sec;
-                oseikomi-running <=> root.oseikomi-blue-running;
+                osaekomi-sec <=> root.osaekomi-blue;
+                osaekomi-limit-sec: root.osaekomi-limit-sec;
+                osaekomi-running <=> root.osaekomi-blue-running;
                 shido-count <=> root.shido-blue;
                 points-clicked => { root.punkte-blue-clicked(); }
-                oseikomi-toggle => { root.oseikomi-blue-toggle(); }
-                oseikomi-reset => { root.oseikomi-blue-reset(); }
-                shido-clicked => { root.shido-blue-clicked(); }
+                osaekomi-toggle => { root.osaekomi-blue-toggle(); }
+                osaekomi-reset => { root.osaekomi-blue-reset(); }
                 score-adjusted(value) => { root.scores-changed(value); }
             }
         }
@@ -500,24 +630,24 @@ export component JudoScoreboard inherits Window {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px * root.ui-scale;
-                height: 64px * root.ui-scale;
+                width: 128px * root.ui-scale;
+                height: 128px * root.ui-scale;
                 visible: root.shido-white >= 1;
                 }
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px * root.ui-scale;
-                height: 64px * root.ui-scale;
+                width: 128px * root.ui-scale;
+                height: 128px * root.ui-scale;
                 visible: root.shido-white >= 2;
                 }
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px * root.ui-scale;
-                height: 64px * root.ui-scale;
+                width: 128px * root.ui-scale;
+                height: 128px * root.ui-scale;
                 visible: root.shido-white >= 3;
                 }
 
@@ -542,17 +672,21 @@ export component JudoScoreboard inherits Window {
                         alignment: center;
                         spacing: 8px * root.ui-scale;
 
-                        Button {
-                            text: root.match-timer-running ? "Pause" : "Start";
-                            enabled: root.countdown-text != "00:00";
+                        ScoreboardButton {
+                            label: root.match-timer-running ? "Pause" : "Start";
+                            ui-scale: root.ui-scale;
+                            enabled: root.countdown-text != "00:00" && !root.match-result-reached;
                             clicked => { root.match-timer-toggle(); }
                         }
 
-                        Button {
-                            text: "Reset";
+                        ScoreboardButton {
+                            label: "Reset";
+                            ui-scale: root.ui-scale;
+                            enabled: root.match-timer-reset-enabled;
                             clicked => { root.match-timer-reset(); }
                         }
                     }
+
                 }
             }
 
@@ -560,24 +694,24 @@ export component JudoScoreboard inherits Window {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px * root.ui-scale;
-                height: 64px * root.ui-scale;
+                width: 128px * root.ui-scale;
+                height: 128px * root.ui-scale;
                 visible: root.shido-blue >= 1;
                 }
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px * root.ui-scale;
-                height: 64px * root.ui-scale;
+                width: 128px * root.ui-scale;
+                height: 128px * root.ui-scale;
                 visible: root.shido-blue >= 2;
                 }
             Rectangle {
                 accessible-role: AccessibleRole.none;
                 background: #f42424;
                 border-radius: self.width / 2;
-                width: 64px * root.ui-scale;
-                height: 64px * root.ui-scale;
+                width: 128px * root.ui-scale;
+                height: 128px * root.ui-scale;
                 visible: root.shido-blue >= 3;
                 }
         }
@@ -589,6 +723,464 @@ export component JudoScoreboard inherits Window {
             font-size: 16px * root.ui-scale;
             horizontal-alignment: right;
             Rectangle { }
+        }
+    }
+
+    if root.show-config : Rectangle {
+        background: rgba(0, 0, 0, 0.65);
+
+        TouchArea {
+            clicked => { root.show-config = false; }
+        }
+
+        Rectangle {
+            x: (root.width - self.width) / 2;
+            y: (root.height - self.height) / 2;
+            width: min(max(440px, 560px * root.ui-scale), root.width - 32px);
+            height: settings-content.preferred-height + 2px;
+            background: black;
+            border-width: 1px;
+            border-color: gold;
+
+            TouchArea {
+                clicked => { }
+            }
+
+            settings-content := VerticalLayout {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                padding: 20px * root.ui-scale;
+                spacing: 14px * root.ui-scale;
+
+                HorizontalLayout {
+                    height: 36px * root.ui-scale;
+
+                    Text {
+                        text: "Einstellungen";
+                        color: gold;
+                        font-size: 24px * root.ui-scale;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 10px * root.ui-scale;
+
+                    HorizontalLayout {
+                        spacing: 12px * root.ui-scale;
+                        Text {
+                            text: "Max. Punkte:";
+                            color: gold;
+                            width: 170px * root.ui-scale;
+                            vertical-alignment: center;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> root.max-points-input;
+                            edited(t) => { root.max-points = t.to-float(); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px * root.ui-scale;
+                        Text {
+                            text: "Ippon-Wert:";
+                            color: gold;
+                            width: 170px * root.ui-scale;
+                            vertical-alignment: center;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> root.ippon-points-input;
+                            edited(t) => { root.ippon-points = t.to-float(); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px * root.ui-scale;
+                        Text {
+                            text: "Waza-ari-Wert:";
+                            color: gold;
+                            width: 170px * root.ui-scale;
+                            vertical-alignment: center;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> root.waza-ari-points-input;
+                            edited(t) => { root.waza-ari-points = t.to-float(); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px * root.ui-scale;
+                        Text {
+                            text: "Yuko-Wert:";
+                            color: gold;
+                            width: 170px * root.ui-scale;
+                            vertical-alignment: center;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> root.yuko-points-input;
+                            edited(t) => { root.yuko-points = t.to-float(); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px * root.ui-scale;
+                        Text {
+                            text: "Osaekomi (s):";
+                            color: gold;
+                            width: 170px * root.ui-scale;
+                            vertical-alignment: center;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> root.osaekomi-limit-sec-input;
+                            edited(t) => { root.osaekomi-limit-sec = t.to-float(); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px * root.ui-scale;
+                        Text {
+                            text: "Kampfzeit (min):";
+                            color: gold;
+                            width: 170px * root.ui-scale;
+                            vertical-alignment: center;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> root.match-time-min-input;
+                            edited(t) => {
+                                if t.replace-all(",", Platform.decimal-separator)
+                                    .replace-all(".", Platform.decimal-separator)
+                                    .is-float()
+                                {
+                                    root.match-time-min = t
+                                        .replace-all(",", Platform.decimal-separator)
+                                        .replace-all(".", Platform.decimal-separator)
+                                        .to-float();
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "Presets";
+                        color: gold;
+                        font-size: 18px * root.ui-scale;
+                        font-weight: 700;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px * root.ui-scale;
+                        Text {
+                            text: "Preset laden:";
+                            color: gold;
+                            width: 170px * root.ui-scale;
+                            vertical-alignment: center;
+                        }
+                        ComboBox {
+                            horizontal-stretch: 1;
+                            model: root.preset-names;
+                            current-index <=> root.preset-index;
+                            selected(name) => { root.preset-name = name; }
+                        }
+                        ScoreboardButton {
+                            label: "Laden";
+                            ui-scale: root.ui-scale;
+                            enabled: root.preset-index >= 0;
+                            clicked => { root.load-preset(); }
+                        }
+                        ScoreboardButton {
+                            label: "Löschen";
+                            ui-scale: root.ui-scale;
+                            enabled: root.preset-index >= 0;
+                            clicked => { root.delete-preset(); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px * root.ui-scale;
+                        Text {
+                            text: "Preset speichern:";
+                            color: gold;
+                            width: 170px * root.ui-scale;
+                            vertical-alignment: center;
+                        }
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> root.preset-name;
+                        }
+                        ScoreboardButton {
+                            label: "Preset speichern";
+                            ui-scale: root.ui-scale;
+                            width: 150px * root.ui-scale;
+                            clicked => { root.save-preset(); }
+                        }
+                    }
+                }
+
+                if root.config-error != "" : Text {
+                    text: root.config-error;
+                    color: #ff7777;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px * root.ui-scale;
+
+                    ScoreboardButton {
+                        label: "Schließen";
+                        ui-scale: root.ui-scale;
+                        clicked => { root.show-config = false; }
+                    }
+
+                    ScoreboardButton {
+                        label: "Konfig speichern";
+                        ui-scale: root.ui-scale;
+                        width: 150px * root.ui-scale;
+                        clicked => {
+                            if root.save-config() {
+                                root.show-config = false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component SpectatorFighterColumn inherits Rectangle {
+    in property <bool> is-blue: false;
+    in property <float> ui-scale: 1;
+    in property <string> fighter-name: "---";
+    in property <int> points: 0;
+    in property <int> ippon: 0;
+    in property <int> waza-ari: 0;
+    in property <int> yuko: 0;
+    in property <int> osaekomi-sec: 0;
+    in property <int> shido: 0;
+
+    background: root.is-blue ? blue : white;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 16px * root.ui-scale;
+        padding: 24px * root.ui-scale;
+
+        Text {
+            text: root.fighter-name;
+            color: root.is-blue ? white : black;
+            font-size: 44px * root.ui-scale;
+            font-weight: 700;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        Text {
+            text: root.points + " Punkte";
+            color: root.is-blue ? white : black;
+            width: 100%;
+            font-size: 88px * root.ui-scale;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 16px * root.ui-scale;
+
+            Text {
+                text: "Ippon: " + root.ippon;
+                color: root.is-blue ? white : black;
+                font-size: 28px * root.ui-scale;
+            }
+
+            Text {
+                text: "Waza-ari: " + root.waza-ari;
+                color: root.is-blue ? white : black;
+                font-size: 28px * root.ui-scale;
+            }
+
+            Text {
+                text: "Yuko: " + root.yuko;
+                color: root.is-blue ? white : black;
+                font-size: 28px * root.ui-scale;
+            }
+        }
+
+        Text {
+            text: "osaekomi: " + root.osaekomi-sec + " s";
+            color: root.is-blue ? white : black;
+            font-size: 44px * root.ui-scale;
+            horizontal-alignment: center;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+
+            Text {
+                text: "Shido";
+                color: root.is-blue ? white : black;
+                font-size: 44px * root.ui-scale;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component SpectatorWindow inherits Window {
+    in property <string> tournament: "";
+    in property <string> weight-class: "";
+    in property <string> countdown-text: "2:00";
+
+    in property <string> name-white: "";
+    in property <int> points-white: 0;
+    in property <int> ippon-white: 0;
+    in property <int> waza-ari-white: 0;
+    in property <int> yuko-white: 0;
+    in property <int> osaekomi-white: 0;
+    in property <int> shido-white: 0;
+
+    in property <string> name-blue: "";
+    in property <int> points-blue: 0;
+    in property <int> ippon-blue: 0;
+    in property <int> waza-ari-blue: 0;
+    in property <int> yuko-blue: 0;
+    in property <int> osaekomi-blue: 0;
+    in property <int> shido-blue: 0;
+
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    min-width: 768px;
+    min-height: 432px;
+    title: "Judo Scoreboard - Zuschauer";
+
+    in property <image> app-icon: @image-url("img/KJV_RVO_Logo.jpg");
+    icon: root.app-icon;
+
+    default-font-size: 16px * root.ui-scale;
+
+    property <float> ui-scale: max(0.6, min(root.width / 1280px, root.height / 720px));
+    
+
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+
+        Rectangle {
+            background: black;
+            height: 72px * root.ui-scale;
+
+            HorizontalLayout {
+                alignment: space-evenly;
+                padding: 12px * root.ui-scale;
+
+                Text {
+                    text: root.tournament;
+                    color: gold;
+                    font-size: 28px * root.ui-scale;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.weight-class;
+                    color: gold;
+                    font-size: 28px * root.ui-scale;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+
+            SpectatorFighterColumn {
+                horizontal-stretch: 1;
+                is-blue: true;
+                ui-scale: root.ui-scale;
+                fighter-name: root.name-blue;
+                points: root.points-blue;
+                ippon: root.ippon-blue;
+                waza-ari: root.waza-ari-blue;
+                yuko: root.yuko-blue;
+                osaekomi-sec: root.osaekomi-blue;
+                shido: root.shido-blue;
+            }
+
+            SpectatorFighterColumn {
+                horizontal-stretch: 1;
+                ui-scale: root.ui-scale;
+                fighter-name: root.name-white;
+                points: root.points-white;
+                ippon: root.ippon-white;
+                waza-ari: root.waza-ari-white;
+                yuko: root.yuko-white;
+                osaekomi-sec: root.osaekomi-white;
+                shido: root.shido-white;
+            }
+        }
+
+        Rectangle {
+            background: black;
+            height: 136px * root.ui-scale;
+
+            HorizontalLayout {
+                alignment: space-evenly;
+
+                for i in 3 : Rectangle {
+                width: 128px * root.ui-scale;
+                height: 136px * root.ui-scale;
+
+                Rectangle {
+                    accessible-role: AccessibleRole.none;
+                    x: 0;
+                    y: 8px * root.ui-scale;
+                    background: #f42424;
+                    border-radius: self.width / 2;
+                    width: 128px * root.ui-scale;
+                    height: 128px * root.ui-scale;
+                    visible: root.shido-blue > i;
+                }
+                }
+
+                Text {
+                    text: root.countdown-text;
+                    color: gold;
+                    font-size: 88px * root.ui-scale;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                for i in 3 : Rectangle {
+                    width: 128px * root.ui-scale;
+                    height: 136px * root.ui-scale;
+
+                    Rectangle {
+                        accessible-role: AccessibleRole.none;
+                        x: 0;
+                        y: 8px * root.ui-scale;
+                        background: #f42424;
+                        border-radius: self.width / 2;
+                        width: 128px * root.ui-scale;
+                        height: 128px * root.ui-scale;
+                        visible: root.shido-white > i;
+                    }
+                }
+            }
         }
     }
 }

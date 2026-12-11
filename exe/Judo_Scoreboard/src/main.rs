@@ -601,6 +601,32 @@ fn spectator_monitor_index(
         .unwrap_or(default_index)
 }
 
+fn monitor_names(
+    monitors: &[MonitorHandle],
+    control_index: Option<usize>,
+) -> Vec<slint::SharedString> {
+    monitors
+        .iter()
+        .enumerate()
+        .map(|(index, monitor)| {
+            let size = monitor.size();
+            let screen_number = index + 1;
+            if control_index == Some(index) {
+                format!(
+                    "Bildschirm {screen_number} - Steuerung ({} x {})",
+                    size.width, size.height
+                )
+            } else {
+                format!(
+                    "Bildschirm {screen_number} ({} x {})",
+                    size.width, size.height
+                )
+            }
+            .into()
+        })
+        .collect()
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     let mut startup_errors = Vec::new();
     let config = match load_config() {
@@ -631,6 +657,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let spectator = Rc::new(SpectatorWindow::new()?);
     let monitors = Rc::new(RefCell::new(Vec::<MonitorHandle>::new()));
     let selected_monitor = Rc::new(RefCell::new(None::<MonitorHandle>));
+    let control_monitor = Rc::new(RefCell::new(None::<MonitorHandle>));
     let spectator_weak_ui = ui.as_weak();
     let spectator_for_close = Rc::clone(&spectator);
     spectator.window().on_close_requested({
@@ -643,9 +670,18 @@ fn main() -> Result<(), slint::PlatformError> {
             slint::CloseRequestResponse::HideWindow
         }
     });
+    let spectator_for_control_close = Rc::clone(&spectator);
+    ui.window().on_close_requested(move || {
+        spectator_for_control_close.window().set_fullscreen(false);
+        if let Err(error) = spectator_for_control_close.hide() {
+            eprintln!("Could not close the spectator window with the control window: {error}");
+        }
+        slint::CloseRequestResponse::HideWindow
+    });
 
     let monitor_handles = Rc::clone(&monitors);
     let preferred_monitor = Rc::clone(&selected_monitor);
+    let last_control_monitor = Rc::clone(&control_monitor);
     let spectator_for_button = Rc::clone(&spectator);
     let ui_weak = ui.as_weak();
     ui.on_mirror_clicked(move || {
@@ -670,39 +706,24 @@ fn main() -> Result<(), slint::PlatformError> {
                 .current_monitor()
                 .as_ref()
                 .and_then(|current| monitors.iter().position(|monitor| monitor == current));
+            let control_monitor = window.current_monitor();
             let previous_index = previous_selection
                 .as_ref()
                 .and_then(|selected| monitors.iter().position(|monitor| monitor == selected));
             let preferred_index =
                 spectator_monitor_index(control_index, previous_index, monitors.len());
-            let names = monitors
-                .iter()
-                .enumerate()
-                .map(|(index, monitor)| {
-                    let size = monitor.size();
-                    let screen_number = index + 1;
-                    if control_index == Some(index) {
-                        format!(
-                            "Bildschirm {screen_number} - Steuerung ({} x {})",
-                            size.width, size.height
-                        )
-                    } else {
-                        format!(
-                            "Bildschirm {screen_number} ({} x {})",
-                            size.width, size.height
-                        )
-                    }
-                    .into()
-                })
-                .collect::<Vec<slint::SharedString>>();
-            (monitors, names, preferred_index)
+            let names = monitor_names(&monitors, control_index);
+            (monitors, names, preferred_index, control_monitor)
         });
-        let Some((available_monitors, names, preferred_index)) = display_info else {
+        let Some((available_monitors, names, preferred_index, current_control_monitor)) =
+            display_info
+        else {
             eprintln!("Could not enumerate displays for the spectator window");
             return;
         };
 
         *monitor_handles.borrow_mut() = available_monitors;
+        *last_control_monitor.borrow_mut() = current_control_monitor;
         *preferred_monitor.borrow_mut() = monitor_handles.borrow().get(preferred_index).cloned();
         ui.set_monitor_names(ModelRc::new(VecModel::from(names)));
         ui.set_monitor_index(preferred_index as i32);
@@ -1027,6 +1048,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let timer_state = Rc::clone(&timers);
     let timer = slint::Timer::default();
     let spectator_for_timer = Rc::clone(&spectator);
+    let last_control_monitor_for_timer = Rc::clone(&control_monitor);
     timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(100),
@@ -1041,6 +1063,25 @@ fn main() -> Result<(), slint::PlatformError> {
             );
             refresh_ui(&ui, &mut timers);
             if ui.get_spectator_open() {
+                let display_info = ui.window().with_winit_window(|window| {
+                    let monitors: Vec<_> = window.available_monitors().collect();
+                    let control_monitor = window.current_monitor();
+                    let control_index = control_monitor
+                        .as_ref()
+                        .and_then(|current| monitors.iter().position(|monitor| monitor == current));
+                    (monitors, control_monitor, control_index)
+                });
+                if let Some((available_monitors, current_control_monitor, control_index)) =
+                    display_info
+                {
+                    let control_monitor_changed =
+                        *last_control_monitor_for_timer.borrow() != current_control_monitor;
+                    if control_monitor_changed {
+                        let names = monitor_names(&available_monitors, control_index);
+                        *last_control_monitor_for_timer.borrow_mut() = current_control_monitor;
+                        ui.set_monitor_names(ModelRc::new(VecModel::from(names)));
+                    }
+                }
                 update_spectator_ui(&ui, &spectator_for_timer);
             }
         },

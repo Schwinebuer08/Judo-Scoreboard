@@ -1,0 +1,48 @@
+name: Create Release
+
+on:
+  push:
+    branches:
+      - EXE
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Delete old release and tag if exists
+        run: |
+          gh release delete "${{ github.ref_name }}" -y || true
+          git push origin --delete "${{ github.ref_name }}" || true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create release and upload Windows executable
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            ./target/release/Judo-Scoreboard.exe \
+            --title "Judo Scoreboard ${{ github.ref_name }}" \
+            --notes "$(cat <<'EOF'
+          DE:
+          Laden wir einfach die .exe Datei herunter und starten diese.
+
+          Viel Spaß
+
+
+          EN:
+          Simply download the .exe file and open it.
+
+          Have Fun
+          EOF
+          )"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

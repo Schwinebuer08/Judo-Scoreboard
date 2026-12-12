@@ -2,3 +2,4 @@
 !**/target/release/
 **/target/release/*
 !**/target/release/Judo-Scoreboard.exe
+.vscode/

@@ -1,4 +1,4 @@
-name: Deploy Website to GitHub Pages and Create Release
+name: Create Release
 
 on:
   # alle Push-Events zulassen – gefiltert wird erst im Job
@@ -24,18 +24,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Build with Jekyll
-        uses: actions/jekyll-build-pages@v1
-        with:
-          source: ./Judo_Scoreboard/
-          destination: ./_site
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-
       - name: Delete old release and tag if exists
         run: |
           gh release delete "${{ github.ref_name }}" -y || true
@@ -53,44 +41,22 @@ jobs:
           release_name: Judo Scoreboard ${{ github.ref_name }}
           body: |
             DE:
-            Laden wir einfach die zip Datei herunter,
-            kopieren sie den Ordner aus der .zip datei an einen beliebeigen Ort,
-            öffnen diesen Ordner
-            und lesen sich die Wichtigen Hinweise durch.
+            Laden wir einfach die .exe Datei herunter und starten diese.
 
             Viel Spaß
 
+
             EN:
-            Simply download the zip file,
-            copy the folder from the .zip file to any location,
-            open this folder,
-            and read the important information.
+            Simply download the .exe file and open it.
 
             Have Fun
 
-      - name: Zip site folder
-        # run: cd _site && zip -r ../Judo-Scoreboard.zip ./*
-        run: zip -r Judo-Scoreboard.zip ./ -x "*.git*" "*.github*" "*_site*" # Exclude unnecessary files and directories
-
-      - name: Upload Release Asset
-        id: upload-release-asset
+      - name: Upload Windows executable
         uses: actions/upload-release-asset@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }} # This pulls from the CREATE RELEASE step above, referencing it's ID to get its outputs object, which include a `upload_url`. See this blog post for more info: https://jasonet.co/posts/new-features-of-github-actions/#passing-data-to-future-steps
-          asset_path: ./Judo-Scoreboard.zip
-          asset_name: Judo-Scoreboard.zip
-          asset_content_type: application/zip
-
-  deploy:
-    if: github.ref_name == github.event.repository.default_branch
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages # bleibt unverändert
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: ./target/release/Judo-Scoreboard.exe
+          asset_name: Judo-Scoreboard.exe
+          asset_content_type: application/vnd.microsoft.portable-executable

@@ -30,7 +30,7 @@ jobs:
         run: |
           gh release create "${{ github.ref_name }}" \
             ./target/release/Judo-Scoreboard.exe \
-            --title "Judo Scoreboard ${{ github.ref_name }}" \
+            --title "Judo Scoreboard" \
             --notes "$(cat <<'EOF'
           DE:
           Laden wir einfach die .exe Datei herunter und starten diese.
